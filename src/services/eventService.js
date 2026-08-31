@@ -12,17 +12,22 @@ export function subscribeEvents(userRole, callback) {
   let q;
   if (userRole === ROLES.PRESIDENT || userRole === ROLES.DOMAIN_HEAD || userRole === ROLES.MEMBER) {
     // Authenticated users see all events
-    q = query(collection(db, 'events'), orderBy('eventDate', 'asc'));
+    q = query(collection(db, 'events'));
   } else {
     // Public: only PUBLIC events
     q = query(
       collection(db, 'events'),
-      where('visibility', '==', EVENT_VISIBILITY.PUBLIC),
-      orderBy('eventDate', 'asc')
+      where('visibility', '==', EVENT_VISIBILITY.PUBLIC)
     );
   }
   return onSnapshot(q, (snap) => {
-    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    let events = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    events.sort((a, b) => {
+      const dateA = new Date(a.eventDate).getTime();
+      const dateB = new Date(b.eventDate).getTime();
+      return dateA - dateB;
+    });
+    callback(events);
   }, (error) => {
     console.error("subscribeEvents error:", error);
     callback([]);
@@ -34,11 +39,16 @@ export async function getPublicEvents() {
   const q = query(
     collection(db, 'events'),
     where('visibility', '==', EVENT_VISIBILITY.PUBLIC),
-    where('status', '==', 'upcoming'),
-    orderBy('eventDate', 'asc')
+    where('status', '==', 'upcoming')
   );
   const snap = await getDocs(q);
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  let events = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  events.sort((a, b) => {
+    const dateA = new Date(a.eventDate).getTime();
+    const dateB = new Date(b.eventDate).getTime();
+    return dateA - dateB;
+  });
+  return events;
 }
 
 const MOCK_EVENTS = [
@@ -85,11 +95,15 @@ export async function getPublicEventsAll() {
   try {
     const q = query(
       collection(db, 'events'),
-      where('visibility', '==', EVENT_VISIBILITY.PUBLIC),
-      orderBy('eventDate', 'desc')
+      where('visibility', '==', EVENT_VISIBILITY.PUBLIC)
     );
     const snap = await getDocs(q);
-    const fetched = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    let fetched = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    fetched.sort((a, b) => {
+      const dateA = new Date(a.eventDate).getTime();
+      const dateB = new Date(b.eventDate).getTime();
+      return dateB - dateA;
+    });
     return [...MOCK_EVENTS, ...fetched];
   } catch (error) {
     console.error("Firebase error, returning mock events", error);

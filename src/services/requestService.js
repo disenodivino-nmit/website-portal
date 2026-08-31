@@ -111,30 +111,44 @@ export async function getRequests(actorRole, actorDomain, statusFilter = null) {
   }
 
   if (conditions.length > 0) {
-    q = query(q, ...conditions, orderBy('createdAt', 'desc'));
+    q = query(q, ...conditions);
   } else {
-    q = query(q, orderBy('createdAt', 'desc'));
+    q = query(q);
   }
 
   const snap = await getDocs(q);
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  let requests = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  requests.sort((a, b) => {
+    const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+    const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+    return timeB - timeA;
+  });
+  return requests;
 }
 
 // ---- Subscribe to requests (real-time) ----
 export function subscribeRequests(actorRole, actorDomain, callback) {
   let q;
   if (actorRole === ROLES.PRESIDENT) {
-    q = query(collection(db, 'joinRequests'), orderBy('createdAt', 'desc'));
+    q = query(collection(db, 'joinRequests'));
   } else {
     q = query(
       collection(db, 'joinRequests'),
-      where('domain', '==', actorDomain),
-      orderBy('createdAt', 'desc')
+      where('domain', '==', actorDomain)
     );
   }
 
   return onSnapshot(q, (snap) => {
-    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    let requests = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    requests.sort((a, b) => {
+      const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+      const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+      return timeB - timeA;
+    });
+    callback(requests);
+  }, (err) => {
+    console.error("subscribeRequests error:", err);
+    callback([]);
   });
 }
 

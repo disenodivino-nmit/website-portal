@@ -5,15 +5,26 @@ import {
 import { db } from '../config/firebase';
 
 // ---- Subscribe to user's notifications ----
-export function subscribeNotifications(uid, callback) {
+export function subscribeNotifications(uid, callback, onError) {
   const q = query(
     collection(db, 'notifications'),
     where('recipientUid', '==', uid),
-    orderBy('createdAt', 'desc'),
-    limit(50)
+    // Removed orderBy('createdAt', 'desc') to avoid requiring a composite index
+    limit(100) // Slightly increased limit to make sure we have enough to sort
   );
   return onSnapshot(q, (snap) => {
-    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    let notifications = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    // Manually sort the notifications by createdAt in descending order (newest first)
+    notifications.sort((a, b) => {
+      const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+      const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+      return timeB - timeA;
+    });
+    // Return only the top 50
+    callback(notifications.slice(0, 50));
+  }, (error) => {
+    console.error("Firebase notifications error:", error);
+    if (onError) onError(error);
   });
 }
 

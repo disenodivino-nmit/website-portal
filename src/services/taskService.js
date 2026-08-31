@@ -11,11 +11,16 @@ import { logActivity } from './activityService';
 export function subscribeTasks(uid, callback) {
   const q = query(
     collection(db, 'todos'),
-    where('assignedTo', '==', uid),
-    orderBy('createdAt', 'desc')
+    where('assignedTo', '==', uid)
   );
   return onSnapshot(q, (snap) => {
-    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    let tasks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    tasks.sort((a, b) => {
+      const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+      const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+      return timeB - timeA;
+    });
+    callback(tasks);
   }, (err) => {
     console.error("subscribeTasks error:", err);
     callback([]);
@@ -27,11 +32,16 @@ export function subscribeCreatedTasks(uid, callback) {
   const q = query(
     collection(db, 'todos'),
     where('createdBy', '==', uid),
-    where('type', '==', 'assigned'),
-    orderBy('createdAt', 'desc')
+    where('type', '==', 'assigned')
   );
   return onSnapshot(q, (snap) => {
-    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    let tasks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    tasks.sort((a, b) => {
+      const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+      const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+      return timeB - timeA;
+    });
+    callback(tasks);
   }, (err) => {
     console.error("subscribeCreatedTasks error:", err);
     callback([]);

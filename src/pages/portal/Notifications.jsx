@@ -39,9 +39,20 @@ export default function Notifications() {
   const [markingAll, setMarkingAll] = useState(false);
   const [filter, setFilter] = useState('all'); // all | unread | read
 
+  const [errorMsg, setErrorMsg] = useState(null);
+
   useEffect(() => {
     const unsub = subscribeNotifications(user.uid, (n) => {
       setNotifications(n);
+      setLoading(false);
+      setErrorMsg(null);
+    }, (error) => {
+      console.error(error);
+      if (error.code === 'failed-precondition' || String(error).includes('index')) {
+        setErrorMsg("Missing Firestore Composite Index. Check your browser console for a direct link to create it.");
+      } else {
+        setErrorMsg("Failed to load notifications.");
+      }
       setLoading(false);
     });
     return () => unsub();
@@ -136,6 +147,12 @@ export default function Notifications() {
         {/* Notification List */}
         {loading ? (
           <LoadingSpinner centered text="Loading notifications..." />
+        ) : errorMsg ? (
+          <EmptyState
+            icon="error_outline"
+            title="Error Loading Notifications"
+            description={errorMsg}
+          />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon="notifications_none"
