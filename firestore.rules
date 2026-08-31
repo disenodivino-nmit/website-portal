@@ -1,0 +1,254 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ----------------------------------------------------------------
+    // Helper Functions
+    // ----------------------------------------------------------------
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function getRole() {
+      return get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role;
+    }
+
+    function isPresident() {
+      return isAuthenticated() && getRole() == 'president';
+    }
+
+    function isDomainHead() {
+      return isAuthenticated() && getRole() == 'domain_head';
+    }
+
+    function isMember() {
+      return isAuthenticated() && getRole() == 'member';
+    }
+
+    function isPresidentOrHead() {
+      return isPresident() || isDomainHead();
+    }
+
+    function getMemberDomain() {
+      return get(/databases/$(database)/documents/members/$(request.auth.uid)).data.domain;
+    }
+
+    function isActive() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/members/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function isSelf(uid) {
+      return request.auth.uid == uid;
+    }
+
+    // ----------------------------------------------------------------
+    // members collection
+    // ----------------------------------------------------------------
+    match /members/{uid} {
+      // Authenticated + active can read their own doc, or anyone can read if it matches their auth email
+      allow get: if isAuthenticated() && (
+        isSelf(uid) || 
+        isActive() || 
+        (request.auth.token.email != null && (resource.data.email == request.auth.token.email || resource.data.gmail == request.auth.token.email))
+      );
+
+      // List queries: allow all authenticated users (simplifies query constraints and avoids rule evaluation failures)
+      allow list: if isAuthenticated();
+
+      // Allow authenticated users to create their own member document, and Presidents to add members
+      allow create: if isAuthenticated() && (isSelf(uid) || isPresident());
+
+      // Updates:
+      // - Self can only update personal fields (profile fields)
+      // - Domain Head can update members within own domain (except role, uid, email, usn)
+      // - President can update any field except uid
+      // - Domain Head CANNOT change own status or role (self-protection)
+      // - President CANNOT change own role or status (self-protection)
+      allow update: if
+        // Self: personal fields only
+        (isSelf(uid) && isActive() && onlyPersonalFields()) ||
+        // President: any field (but not own uid/email)
+        (isPresident() && !isSelf(uid) && !incomingChanges('uid') && !incomingChanges('email') && !incomingChanges('usn')) ||
+        // Domain Head: limited fields for own domain members (not self, not other domains)
+        (isDomainHead() && !isSelf(uid) &&
+          resource.data.domain == getMemberDomain() &&
+          onlyDomainHeadFields() &&
+          !incomingChanges('role') && !incomingChanges('uid') && !incomingChanges('email'));
+
+      // Only President can delete (or admin SDK)
+      allow delete: if isPresident() && !isSelf(uid);
+    }
+
+    function onlyPersonalFields() {
+      let allowed = ['displayName', 'bio', 'status_message', 'github', 'linkedin',
+                     'website', 'instagram', 'twitter', 'photoURL', 'updatedAt', 'firstLogin'];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+
+    function onlyDomainHeadFields() {
+      let allowed = ['branch', 'domain', 'semester', 'position', 'updatedAt'];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+
+    function incomingChanges(field) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny([field]);
+    }
+
+    // ----------------------------------------------------------------
+    // usernames collection (username → email mapping)
+    // ----------------------------------------------------------------
+    match /usernames/{username} {
+      // Allow read for anyone (needed for username login lookup before auth)
+      allow read: if true;
+      // Allow authenticated users to create their own username mapping
+      allow create: if isAuthenticated();
+      // Only President can update/delete
+      allow update, delete: if isPresident();
+    }
+
+    // ----------------------------------------------------------------
+    // joinRequests collection
+    // ----------------------------------------------------------------
+    match /joinRequests/{requestId} {
+      // President: read all
+      allow read: if isPresident();
+
+      // Domain Head: read only own domain requests
+      allow read: if isDomainHead() &&
+        resource.data.domain == getMemberDomain();
+
+      // Domain Head: update status (accept/reject/waiting) for own domain only
+      allow update: if isDomainHead() &&
+        resource.data.domain == getMemberDomain() &&
+        request.resource.data.domain == resource.data.domain &&
+        onlyRequestStatusFields();
+
+      // President: final accept/reject
+      allow update: if isPresident() && onlyPresidentRequestFields();
+
+      // Public create: Anyone can submit a join request (public form)
+      // Validate that required fields are present
+      allow create: if
+        request.resource.data.keys().hasAll(['applicantName', 'email', 'domain', 'status', 'createdAt']) &&
+        request.resource.data.applicantName is string &&
+        request.resource.data.email is string &&
+        request.resource.data.domain is string &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.applicantName.size() > 0 &&
+        request.resource.data.email.size() > 3;
+
+      allow delete: if isPresident();
+    }
+
+    function onlyRequestStatusFields() {
+      let allowed = ['status', 'reviewedByHead', 'reviewedByHeadAt', 'updatedAt'];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+
+    function onlyPresidentRequestFields() {
+      let allowed = ['status', 'acceptedByPresident', 'acceptedAt',
+                     'rejectedByPresident', 'rejectedAt', 'updatedAt',
+                     'memberUid', 'accountCreatedAt'];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+
+    // ----------------------------------------------------------------
+    // todos collection
+    // ----------------------------------------------------------------
+    match /todos/{todoId} {
+      // Read: assignee, creator, or President
+      allow read: if isAuthenticated() && isActive() &&
+        (resource.data.assignedTo == request.auth.uid ||
+         resource.data.createdBy == request.auth.uid ||
+         isPresident());
+
+      // Create personal task: self only
+      allow create: if isAuthenticated() && isActive() &&
+        request.resource.data.assignedTo == request.auth.uid &&
+        request.resource.data.type == 'personal';
+
+      // Create assigned task: President or Domain Head only
+      allow create: if isAuthenticated() && isActive() && isPresidentOrHead() &&
+        request.resource.data.type == 'assigned';
+
+      // Update: assignee can only update status/completion fields
+      allow update: if isAuthenticated() && isActive() &&
+        resource.data.assignedTo == request.auth.uid &&
+        onlyTaskCompletionFields();
+
+      // Delete (soft): assignee or creator can soft-delete
+      allow update: if isAuthenticated() && isActive() &&
+        (resource.data.assignedTo == request.auth.uid ||
+         resource.data.createdBy == request.auth.uid) &&
+        request.resource.data.status == 'deleted';
+    }
+
+    function onlyTaskCompletionFields() {
+      let allowed = ['status', 'completedAt', 'updatedAt', 'deletedAt'];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+
+    // ----------------------------------------------------------------
+    // events collection
+    // ----------------------------------------------------------------
+    match /events/{eventId} {
+      allow get: if isAuthenticated() && isActive();
+      allow get: if resource.data.visibility == 'public';
+
+      // Separate list rule to avoid 'isActive' get() evaluation failures during list queries
+      allow list: if isAuthenticated();
+      allow list: if resource.data.visibility == 'public';
+
+      // Only President can create/update/delete
+      allow create, update, delete: if isPresident();
+    }
+
+    // ----------------------------------------------------------------
+    // event_registrations collection
+    // ----------------------------------------------------------------
+    match /event_registrations/{registrationId} {
+      // Authenticated users can read their own registrations
+      allow read: if isAuthenticated() && 
+        resource.data.userId == request.auth.uid;
+      
+      // President can read all registrations
+      allow read: if isPresident();
+
+      // Authenticated users can create registrations
+      allow create: if isAuthenticated() && isActive() &&
+        request.resource.data.userId == request.auth.uid;
+
+      // Only President can update/delete
+      allow update, delete: if isPresident();
+    }
+
+    // ----------------------------------------------------------------
+    // notifications collection
+    // ----------------------------------------------------------------
+    match /notifications/{notificationId} {
+      // Users can only read/update/delete their own notifications
+      allow read, update, delete: if isAuthenticated() &&
+        resource.data.recipientUid == request.auth.uid;
+
+      // Authenticated + active can create notifications
+      // (used by client-side notification service for request/task workflows)
+      allow create: if isAuthenticated() && isActive() &&
+        request.resource.data.recipientUid is string &&
+        request.resource.data.recipientUid.size() > 0;
+    }
+
+    // ----------------------------------------------------------------
+    // activity collection (audit log)
+    // ----------------------------------------------------------------
+    match /activity/{activityId} {
+      // Only President can read audit log
+      allow read: if isPresident();
+      // Only authenticated users (via service functions) can write
+      allow create: if isAuthenticated() && isActive();
+      // Cannot update or delete audit entries
+      allow update, delete: if false;
+    }
+  }
+}
