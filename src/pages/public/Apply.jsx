@@ -31,6 +31,22 @@ export default function Apply() {
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
+  const [countdown, setCountdown] = useState(5);
+
+  useEffect(() => {
+    if (!success) return;
+    const interval = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          window.location.href = 'https://www.disenodivino.studio/#contact';
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [success]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -98,7 +114,7 @@ export default function Apply() {
         {/* Success Card */}
         {success ? (
           <div
-            className="text-center py-12 px-8 rounded-3xl"
+            className="text-center py-12 px-8 rounded-3xl animate-in fade-in"
             style={{
               background: 'rgba(95,243,232,0.06)',
               border: '1px solid rgba(95,243,232,0.25)',
@@ -121,17 +137,16 @@ export default function Apply() {
             </h2>
             <p className="text-on-surface-variant text-sm mb-6 max-w-md mx-auto leading-relaxed">
               Your application has been received and the domain head has been notified.
-              We'll be in touch soon regarding next steps.
+              Redirecting you back to the main website in <span className="text-primary font-bold">{countdown}s</span>...
             </p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <button
-                type="button"
-                onClick={() => setSuccess(false)}
-                className="btn-secondary !text-xs !py-2.5 !px-5"
+            <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
+              <a
+                href="https://www.disenodivino.studio/#contact"
+                className="btn-primary !text-xs !py-2.5 !px-6 flex items-center justify-center gap-1.5"
               >
-                Submit Another Application
-              </button>
-              <Link to="/login" className="btn-primary !text-xs !py-2.5 !px-5">
+                Return to Website Now
+              </a>
+              <Link to="/login" className="btn-secondary !text-xs !py-2.5 !px-5">
                 Go to Sign In
               </Link>
             </div>
