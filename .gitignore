@@ -57,3 +57,4 @@ auth_backup*.json
 *backup*.json
 *service-account*.json
 serviceAccountKey*.json
+*adminsdk*.json
