@@ -63,7 +63,7 @@ export default function Login() {
       <div className="w-full max-w-md relative z-10">
         {/* Logo */}
         <div className="flex justify-center mb-8">
-          <Link to="/" className="logo-pill" aria-label="Go to Diseño Divino Home">
+          <Link to="/login" className="logo-pill" aria-label="Diseño Divino Portal">
             <span className="font-extrabold text-base text-on-surface" style={{ fontFamily: 'Bricolage Grotesque' }}>
               Diseño <span className="text-primary">Divino</span>
             </span>
@@ -179,7 +179,7 @@ export default function Login() {
 
         <p className="text-center text-on-surface-variant text-xs mt-6">
           Not a member?{' '}
-          <Link to="/#join" className="text-primary hover:underline">
+          <Link to="/apply" className="text-primary hover:underline">
             Apply to join the club
           </Link>
         </p>

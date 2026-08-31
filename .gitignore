@@ -50,6 +50,10 @@ pnpm-debug.log*
 .cache/
 .parcel-cache/
 
-# Production / private member data
+# Production / private member data & backups
 users.json
 auth_users.json
+auth_backup*.json
+*backup*.json
+*service-account*.json
+serviceAccountKey*.json

@@ -83,7 +83,7 @@ export default function ResetPassword() {
 
       <div className="w-full max-w-md relative z-10">
         <div className="flex justify-center mb-8">
-          <Link to="/" className="logo-pill">
+          <Link to="/login" className="logo-pill" aria-label="Diseño Divino Portal">
             <span className="font-extrabold text-base text-on-surface" style={{ fontFamily: 'Bricolage Grotesque' }}>
               Diseño <span className="text-primary">Divino</span>
             </span>

@@ -62,7 +62,7 @@ export default function Sidebar() {
     <div className="flex flex-col h-full">
       {/* Logo */}
       <div className="px-4 py-6 border-b border-outline-variant/30">
-        <NavLink to="/" className="logo-pill inline-flex" aria-label="Diseño Divino Home">
+        <NavLink to="/dashboard" className="logo-pill inline-flex" aria-label="Diseño Divino Portal">
           <span
             className="font-extrabold text-sm text-on-surface"
             style={{ fontFamily: 'Bricolage Grotesque' }}

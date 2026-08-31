@@ -6,7 +6,7 @@ import { PageLoader } from './components/ui/LoadingSpinner';
 import { ROLES } from './config/constants';
 
 // ---- Lazy-loaded pages ----
-const Home = lazy(() => import('./pages/public/Home'));
+const Apply = lazy(() => import('./pages/public/Apply'));
 const Login = lazy(() => import('./pages/auth/Login'));
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
@@ -25,8 +25,11 @@ function App() {
       <AuthProvider>
         <Suspense fallback={<PageLoader />}>
           <Routes>
-            {/* ---- Public ---- */}
-            <Route path="/" element={<Home />} />
+            {/* ---- Standalone Membership Application ---- */}
+            <Route path="/apply" element={<Apply />} />
+
+            {/* ---- Root redirect to login ---- */}
+            <Route path="/" element={<Navigate to="/login" replace />} />
 
             {/* ---- Auth (guest only) ---- */}
             <Route
@@ -144,7 +147,7 @@ function App() {
             />
 
             {/* ---- Fallback ---- */}
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
         </Suspense>
       </AuthProvider>
