@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { submitJoinRequest } from '../../services/requestService';
 import Button from '../../components/ui/Button';
@@ -35,6 +35,7 @@ export default function Apply() {
 
   useEffect(() => {
     if (!success) return;
+    setCountdown(5);
     const interval = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
@@ -114,7 +115,7 @@ export default function Apply() {
         {/* Success Card */}
         {success ? (
           <div
-            className="text-center py-12 px-8 rounded-3xl animate-in fade-in"
+            className="text-center py-12 px-8 rounded-3xl"
             style={{
               background: 'rgba(95,243,232,0.06)',
               border: '1px solid rgba(95,243,232,0.25)',
@@ -147,7 +148,7 @@ export default function Apply() {
                 Return to Website Now
               </a>
               <Link to="/login" className="btn-secondary !text-xs !py-2.5 !px-5">
-                Go to Sign In
+                Sign in to Portal
               </Link>
             </div>
           </div>
